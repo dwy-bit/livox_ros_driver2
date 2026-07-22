@@ -105,10 +105,9 @@ void Lds::StorageImuData(ImuData* imu_data) {
     return;
   }
 
-  uint8_t index = 0;
-  int ret = cache_index_.GetIndex(imu_data->lidar_type, device_num, index);
-  if (ret != 0) {
-    printf("Storage point data failed, can not get index, lidar type:%u, device_num:%u.\n", imu_data->lidar_type, device_num);
+  uint8_t index = FindDeviceIndexByHandle(imu_data->lidar_type, device_num);
+  if (index >= kMaxSourceLidar) {
+    printf("Storage imu data failed, can not get index, lidar type:%u, device_num:%u.\n", imu_data->lidar_type, device_num);
     return;
   }
 
@@ -122,6 +121,35 @@ void Lds::StorageImuData(ImuData* imu_data) {
   }
 }
 
+uint8_t Lds::FindDeviceIndexByHandle(uint8_t lidar_type, uint32_t handle) {
+  uint8_t index = 0;
+  if (cache_index_.GetIndex(lidar_type, handle, index) == 0) {
+    return index;
+  }
+  // Fallback: SDK data callback may use a different handle than info callback (Mid-360).
+  // Find any slot with matching lidar_type (set during InitLivoxLidar).
+  for (uint8_t i = 0; i < kMaxSourceLidar; ++i) {
+    if (lidars_[i].lidar_type == lidar_type) {
+      return i;
+    }
+  }
+  return kMaxSourceLidar;  // not found
+}
+
+uint8_t Lds::FindFrameDeviceIndex(PointPacket& lidar_point) {
+  uint8_t index = 0;
+  if (cache_index_.GetIndex(lidar_point.lidar_type, lidar_point.handle, index) == 0) {
+    return index;
+  }
+  // Fallback: scan all devices for matching type
+  for (uint8_t i = 0; i < kMaxSourceLidar; ++i) {
+    if (lidars_[i].lidar_type == lidar_point.lidar_type) {
+      return i;
+    }
+  }
+  return kMaxSourceLidar;
+}
+
 void Lds::StorageLvxPointData(PointFrame* frame) {
   if (frame == nullptr) {
     return;
@@ -132,9 +160,8 @@ void Lds::StorageLvxPointData(PointFrame* frame) {
     PointPacket& lidar_point = frame->lidar_point[i];
 
     uint64_t base_time = frame->base_time[i];
-    uint8_t index = 0;
-    int8_t ret = cache_index_.LvxGetIndex(lidar_point.lidar_type, lidar_point.handle, index);
-    if (ret != 0) {
+    uint8_t index = FindFrameDeviceIndex(lidar_point);
+    if (index >= kMaxSourceLidar) {
       printf("Storage lvx point data failed, lidar type:%u, device num:%u.\n", lidar_point.lidar_type, lidar_point.handle);
       continue;
     }
@@ -153,13 +180,11 @@ void Lds::StoragePointData(PointFrame* frame) {
   uint8_t lidar_number = frame->lidar_num;
   for (uint i = 0; i < lidar_number; ++i) {
     PointPacket& lidar_point = frame->lidar_point[i];
-    //printf("StoragePointData, lidar_type:%u, point_num:%lu.\n", lidar_point.lidar_type, lidar_point.points_num);
 
     uint64_t base_time = frame->base_time[i];
 
-    uint8_t index = 0;
-    int8_t ret = cache_index_.GetIndex(lidar_point.lidar_type, lidar_point.handle, index);
-    if (ret != 0) {
+    uint8_t index = FindFrameDeviceIndex(lidar_point);
+    if (index >= kMaxSourceLidar) {
       printf("Storage point data failed, lidar type:%u, handle:%u.\n", lidar_point.lidar_type, lidar_point.handle);
       continue;
     }

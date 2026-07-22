@@ -256,6 +256,9 @@ void PubHandler::RawDataProcess() {
 
 bool PubHandler::GetLidarId(LidarProtoType lidar_type, uint32_t handle, uint32_t& id) {
   if (lidar_type == kLivoxLidarType) {
+    // For Mid-360, SDK data callback handle differs from info callback handle.
+    // Store the SDK handle directly as ID — mapping to config handle
+    // is handled by the fallback in Lds::FindDeviceIndexByHandle.
     id = handle;
     return true;
   }

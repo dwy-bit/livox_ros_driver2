@@ -48,6 +48,8 @@ class Lds {
 
   int8_t GetHandle(const uint8_t lidar_type, const PointPacket* lidar_point);
   void PushLidarData(PointPacket* lidar_data, const uint8_t index, const uint64_t base_time);
+  uint8_t FindDeviceIndexByHandle(uint8_t lidar_type, uint32_t handle);
+  uint8_t FindFrameDeviceIndex(PointPacket& lidar_point);
 
   static void ResetLidar(LidarDevice *lidar, uint8_t data_src);
   static void SetLidarDataSrc(LidarDevice *lidar, uint8_t data_src);
